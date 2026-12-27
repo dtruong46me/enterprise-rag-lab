@@ -29,7 +29,35 @@ Bộ `round2/`:
 - Tiền tệ chính: USD 70, AUD 10, EUR 10, GBP 8, CAD 2.
 - Tên file là mã SHA1. `subset.csv` ánh xạ SHA1 sang tên công ty, ngành và tiền tệ.
 
-Clone cả repo tốn khoảng 1,3 GB.
+### Link và vị trí file
+
+Dữ liệu nằm ngay trong repo của cuộc thi, không cần đăng ký hay tải từ nơi khác.
+
+| File | Nội dung |
+|---|---|
+| [`round2/pdfs/`](https://github.com/trustbit/enterprise-rag-challenge/tree/main/round2/pdfs) | 100 PDF, tên file là `<sha1>.pdf` |
+| [`round2/questions.json`](https://github.com/trustbit/enterprise-rag-challenge/blob/main/round2/questions.json) | 100 câu hỏi (input) |
+| [`round2/answers.json`](https://github.com/trustbit/enterprise-rag-challenge/blob/main/round2/answers.json) | Đáp án và trang chứng minh, chỉ dùng để chấm |
+| [`round2/subset.csv`](https://github.com/trustbit/enterprise-rag-challenge/blob/main/round2/subset.csv) | SHA1, tên công ty, ngành, tiền tệ của 100 PDF |
+| [`round2/submissions/`](https://github.com/trustbit/enterprise-rag-challenge/tree/main/round2/submissions) | 167 bài nộp của các đội |
+| [`round2/samples/`](https://github.com/trustbit/enterprise-rag-challenge/tree/main/round2/samples) | 20 PDF và 40 câu hỏi để thử |
+| [`rank.py`](https://github.com/trustbit/enterprise-rag-challenge/blob/main/rank.py) | Script chấm |
+
+`round2/dataset.json` chỉ là **metadata** của 7.747 báo cáo, không phải PDF. Toàn bộ 46 GB PDF gốc không được ban tổ chức chia sẻ; dự án này không cần đến chúng.
+
+### Tải về
+
+Chạy ở thư mục gốc của `enterprise-rag-lab`. Các lệnh này chỉ tải phần cần cho Round 2 (khoảng 0,9 GB trên đĩa):
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/trustbit/enterprise-rag-challenge data/enterprise-rag-challenge
+```
+
+```bash
+git -C data/enterprise-rag-challenge sparse-checkout set --no-cone '/*.py' '/round2/*.json' '/round2/*.csv' '/round2/pdfs/'
+```
+
+PDF sẽ nằm ở `data/enterprise-rag-challenge/round2/pdfs/`. Thư mục `data/` đã có trong `.gitignore`. Muốn có thêm `samples/` và `submissions/` thì clone cả repo (khoảng 1,3 GB).
 
 ## 3. Câu hỏi
 

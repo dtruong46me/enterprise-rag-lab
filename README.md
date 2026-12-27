@@ -17,6 +17,14 @@ Dự án dùng dữ liệu, câu hỏi, đáp án và cách chấm của [Enterp
 | **Mốc so sánh** | Không cần RAG: 100,9. Đội thắng cuộc: 123,7 |
 | **Mục tiêu** | Score ≥ 115 trên đủ 100 câu |
 
+## Dữ liệu
+
+- PDF: [round2/pdfs](https://github.com/trustbit/enterprise-rag-challenge/tree/main/round2/pdfs)
+- Câu hỏi: [round2/questions.json](https://github.com/trustbit/enterprise-rag-challenge/blob/main/round2/questions.json)
+- Đáp án: [round2/answers.json](https://github.com/trustbit/enterprise-rag-challenge/blob/main/round2/answers.json)
+
+Lệnh tải và mô tả từng file: [docs/challenge.md](docs/challenge.md#link-và-vị-trí-file).
+
 ## Tài liệu
 
 - [Mô tả bài toán](docs/challenge.md): dữ liệu, câu hỏi, input/output, cách chấm và các điểm cần lưu ý
