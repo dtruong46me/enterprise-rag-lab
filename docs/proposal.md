@@ -1,106 +1,106 @@
-# Proposal: RAG hỏi đáp trên báo cáo thường niên
+# Proposal: a RAG system for annual reports
 
-Trạng thái: bản nháp. Chi tiết về dữ liệu và cách chấm nằm ở [challenge.md](challenge.md).
+Status: draft. For details about the data and scoring, see [challenge.md](challenge.md).
 
-## 1. Vấn đề
+## 1. The problem
 
-Báo cáo thường niên dài hàng trăm trang, nhiều bảng số, và mỗi công ty trình bày một kiểu. Tìm thủ công một con số thì chậm. Hỏi thẳng LLM thì dễ nhận về con số nghe hợp lý nhưng sai, và không có nguồn để kiểm tra.
+Annual reports can have hundreds of pages and many tables, and each company writes them in a different way. Finding one number by hand is slow. Asking an LLM directly is risky: the number may look right but be wrong, and there is no source to check.
 
-Dự án xây một hệ thống trả lời đúng kiểu dữ liệu, kèm trang nguồn, và từ chối trả lời khi tài liệu không có thông tin.
+This project will build a system that gives answers in the correct format and shows the source page. It will say `N/A` when the report does not have the answer.
 
-## 2. Mục tiêu
+## 2. Goals
 
-| Chỉ số (đủ 100 câu Round 2) | Không RAG | Mục tiêu | Hạng 1 |
+| Result (all 100 questions in Round 2) | Without RAG | Our goal | 1st place |
 |---|---|---|---|
-| Score | 100,9 | **≥ 115** | 123,7 |
-| G, độ chính xác đáp án | 60% | ≥ 75% | 81,8% |
-| Đúng ở 17 câu `number` có giá trị | 0% | ≥ 50% | 59% |
-| Đúng ở 45 câu `N/A` | 100% | ≥ 90% | 91% |
+| Score | 100.9 | **115 or more** | 123.7 |
+| G (correct answers) | 60% | 75% or more | 81.8% |
+| Correct on the 17 `number` questions with a real number | 0% | 50% or more | 59% |
+| Correct on the 45 `N/A` questions | 100% | 90% or more | 91% |
 
-Hai dòng cuối phải đạt cùng lúc. Nếu chỉ nhìn Score, một hệ thống lạm dụng `N/A` vẫn có vẻ tốt.
+We must reach the last two goals together. A system that says `N/A` too often can still have a good total score.
 
-**Ngoài phạm vi:** giao diện web, phân quyền người dùng, tiếng Việt, fine-tune model, toàn bộ 46 GB báo cáo.
+**We will not do:** a website, user accounts, Vietnamese language support, model fine-tuning, or the full 46 GB of reports.
 
-## 3. Giải pháp
+## 3. Design
 
 ```mermaid
 flowchart LR
-    subgraph A[Nạp dữ liệu, chạy một lần]
-        PDF --> Parse[Parse theo trang] --> Chunk[Chia chunk] --> Index[(Index + metadata)]
+    subgraph A[Prepare the data, run once]
+        PDF --> Parse[Read each page] --> Chunk[Split into chunks] --> Index[(Search index)]
     end
-    subgraph B[Trả lời]
-        Q[Câu hỏi + kind] --> Route[Tìm công ty] --> Ret[Retrieve] --> Page[Lấy cả trang] --> Rerank --> LLM[LLM, output theo schema] --> Val[Kiểm tra] --> Out[submission.json]
+    subgraph B[Answer questions]
+        Q[Question + type] --> Route[Find the company] --> Ret[Search] --> Page[Get full pages] --> Rerank --> LLM[LLM writes the answer] --> Val[Check] --> Out[submission.json]
     end
     Index --> Ret
 ```
 
-| Bước | Lựa chọn ban đầu | Lý do |
+| Step | First choice | Why |
 |---|---|---|
-| Parse | Docling, giữ bảng dạng Markdown và số trang vật lý | Con số chủ yếu nằm trong bảng; cần số trang để trích dẫn |
-| Chunk | 300 token, chồng 50, không vượt ranh giới trang | Mỗi chunk thuộc đúng một trang |
-| Tìm công ty | So khớp tên trong câu hỏi với `subset.csv`, rồi lọc theo SHA1 | Câu hỏi luôn nêu tên công ty, nên thu hẹp được từ 100 xuống 1 tài liệu |
-| Retrieve | Vector search; thử thêm BM25 | BM25 có thể giúp với thuật ngữ như "Tier 1 capital ratio" |
-| Lấy cả trang | Tìm bằng chunk, đưa LLM cả trang | Giữ tiêu đề bảng, đơn vị và năm |
-| Rerank | LLM chấm độ liên quan, giữ khoảng 10 trang | Giảm nhiễu |
-| Trả lời | Prompt riêng cho từng `kind`, structured output gồm lập luận, giá trị, trang | Đúng định dạng và dễ tìm lỗi |
-| Kiểm tra | Chỉ nhận trang có trong context; chuẩn hóa đơn vị (nghìn, triệu) | Tránh trích dẫn bịa và sai bậc độ lớn |
+| Read the PDF | Docling. Keep tables as Markdown and save the real page number | Most numbers are in tables, and we need page numbers for sources |
+| Split into chunks | 300 tokens, with 50 shared tokens. A chunk never covers two pages | Each chunk belongs to one page |
+| Find the company | Match the company name with `subset.csv`, then search only in that report | Every question gives the company name, so we search 1 report and not 100 |
+| Search | Vector search (by meaning). Later, also try BM25 (by exact words) | BM25 may help with special terms such as "Tier 1 capital ratio" |
+| Get full pages | Search with chunks, but give the LLM the full page | The LLM can see table titles, units and years |
+| Rerank | An LLM scores how useful each page is. Keep about 10 pages | Fewer pages that do not help |
+| Answer | A different prompt for each question type. The output has the reasoning, value and pages | The format is correct, and mistakes are easier to find |
+| Check | Only accept pages that we gave to the LLM. Fix units (thousands, millions) | Stops fake sources and numbers that are 1,000 times too small |
 
-**Câu so sánh:** tách thành một câu hỏi con cho mỗi công ty, sau đó so sánh các con số. Công ty báo cáo bằng tiền tệ khác thì bị loại, không quy đổi. Trang nguồn của cả 5 công ty vẫn phải giữ trong `references`, vì đáp án chấm cả 5 nhóm.
+**Compare questions:** ask one small question for each company, then compare the numbers. If a company uses a different currency, leave it out and do not convert the number. But keep the source pages for all 5 companies in `references`, because the scoring checks all 5.
 
-Thiết kế này dựa trên [giải pháp thắng cuộc của Ilya Rice](https://github.com/IlyaRice/RAG-Challenge-2) (Docling, chunk 300/50, chọn tài liệu theo tên công ty, lấy cả trang, LLM rerank, structured output). Bản đạt 123,7 không dùng bước chuyển bảng thành text; bản v.5 có dùng thì đạt 120,3. Do đó bước này không nằm trong thiết kế ban đầu.
+This design is based on the [winning solution by Ilya Rice](https://github.com/IlyaRice/RAG-Challenge-2). It also uses Docling, 300/50 chunks, search by company, full pages, LLM reranking and a fixed output format. The winner also tried changing tables into plain text. That version (v.5) got 120.3 points, but the version without it got 123.7. So we will not use this step at first.
 
-## 4. Đánh giá
+## 4. Testing
 
-**Chia dữ liệu.** 100 câu được chia thành 50 câu dev và 50 câu test, cân bằng theo `kind` và theo việc đáp án có phải `N/A` hay không. Chỉ xem lỗi và sửa prompt trên dev. Chỉ chạy test ở cuối mỗi mốc. 8 câu so sánh dùng chung nhiều công ty nên xếp hết vào một phía.
+**Split the questions.** We will use 50 questions for development (dev) and 50 for the final test. Both groups will have a similar mix of question types and `N/A` answers. We will only study mistakes and change prompts with the dev questions. We will run the test questions only at the end of each step in section 5. The 8 compare questions use many of the same companies, so they will all go in one group.
 
-**Chỉ số ghi lại ở mỗi lần chạy:**
+**What we will measure in each run:**
 
-| Lớp | Chỉ số | Trả lời câu hỏi |
+| Part | What we measure | Question |
 |---|---|---|
-| Retrieval | Recall@k theo trang, trên các câu có trang chuẩn | Có tìm thấy trang đúng không? |
-| Đáp án | G theo `kind`, tách `N/A` và có giá trị | Có trả lời đúng không? |
-| Bịa | Tỷ lệ câu `N/A` mà hệ thống vẫn đưa ra giá trị | Có biết từ chối không? |
-| Từ chối nhầm | Tỷ lệ câu có giá trị mà hệ thống trả `N/A` | Có từ chối quá nhiều không? |
-| Trích dẫn | R | Có đúng nguồn không? |
-| Vận hành | Thời gian và chi phí mỗi câu | Có dùng được trong thực tế không? |
+| Search | Recall@k: how often a correct page is in the top k results (only for questions with known pages) | Did we find the correct page? |
+| Answer | G for each type, with `N/A` and real answers shown separately | Is the answer correct? |
+| Made-up answers | % of `N/A` questions where the system gives a value | Does it know when to say `N/A`? |
+| Missed answers | % of questions with a real answer where the system says `N/A` | Does it say `N/A` too often? |
+| Sources | R | Are the pages correct? |
+| Cost | Time and money for each question | Can we use it in real life? |
 
-Recall@k tách lỗi tìm kiếm khỏi lỗi của LLM, nên là chỉ số xem đầu tiên khi có câu sai.
+When an answer is wrong, look at Recall@k first. It shows if the problem is in the search or in the LLM.
 
-**Thí nghiệm**, mỗi lần chỉ đổi một yếu tố:
+**Experiments.** We will change only one thing each time:
 
-1. `pdftotext` so với Docling
-2. Vector so với BM25 so với kết hợp
-3. Đưa chunk so với đưa cả trang
-4. Có và không có rerank
-5. Hai LLM khác nhau trên cùng context
+1. `pdftotext` or Docling
+2. Vector search, BM25, or both
+3. Give the LLM chunks or full pages
+4. With or without reranking
+5. Two different LLMs with the same pages
 
-Với 50 câu dev, chênh lệch 1–2 câu có thể là ngẫu nhiên. Nên so từng câu đổi từ sai sang đúng và ngược lại, thay vì chỉ so tổng điểm.
+With only 50 dev questions, a difference of 1 or 2 may be luck. So we will check which questions changed from wrong to right, and from right to wrong. We will not look only at the total.
 
-## 5. Các mốc
+## 5. Steps
 
-| Mốc | Việc cần làm | Hoàn thành khi |
+| Step | Work | Finished when |
 |---|---|---|
-| M0. Bộ chấm | Tải dữ liệu, gói lại script chấm, thêm chỉ số tách nhóm | Tái tạo được 100,9 (không RAG) và 123,7 (hạng 1) |
-| M1. Baseline | `pdftotext`, vector search, một LLM | Có submission hợp lệ cho 100 câu và Recall@k |
-| M2. Retrieval | Docling, lấy cả trang, BM25, rerank | Recall@10 trên dev ≥ 85% |
-| M3. Trả lời | Prompt theo `kind`, kiểm tra đơn vị, câu so sánh | Đạt mục tiêu ở mục 2 |
-| M4. Báo cáo | Bảng thí nghiệm, phân tích câu sai | Người khác chạy lại được từ README |
+| M0. Scoring | Download the data, prepare the scoring script, add results for each group | We get the same scores: 100.9 (without RAG) and 123.7 (1st place) |
+| M1. Simple version | `pdftotext`, vector search, one LLM | We have a valid file with 100 answers, and we know Recall@k |
+| M2. Better search | Docling, full pages, BM25, reranking | Recall@10 on dev questions is 85% or more |
+| M3. Better answers | A prompt for each type, unit checks, compare questions | We reach the goals in section 2 |
+| M4. Report | Table of experiments, study of wrong answers | Another person can run the project with the README |
 
-M0 đi trước vì mọi quyết định sau đó đều dựa vào điểm số.
+M0 comes first because we need the scores to make every later decision.
 
-## 6. Rủi ro
+## 6. Risks
 
-| Rủi ro | Cách xử lý |
+| Risk | What we will do |
 |---|---|
-| Sai đơn vị (báo cáo ghi "in thousands") | Lấy cả trang; bắt LLM trả riêng đơn vị và hệ số |
-| Lệch số trang 1 đơn vị | Lưu `page_index` từ 0 ngay khi parse; test với một trang đã biết |
-| Lạm dụng `N/A` | Theo dõi tỷ lệ từ chối nhầm |
-| Quá khớp với 100 câu | Chia dev/test; không viết luật riêng cho từng câu |
-| Đáp án chuẩn sai | Ghi lại câu nghi ngờ; không sửa đáp án khi báo cáo Score |
-| Parse chậm (14.454 trang) | Lưu kết quả parse; phát triển trên 20 PDF ở `samples/` trước |
+| Wrong units (the report says "in thousands") | Use full pages. Ask the LLM to write the unit separately |
+| Page number is wrong by 1 | Save `page_index` from 0 when we read the PDF. Test it with a page we know |
+| The system says `N/A` too often | Measure missed answers |
+| The system only works well on these 100 questions | Use dev and test groups. Do not write rules for single questions |
+| Some correct answers are wrong | Write down these questions. Do not change the answers when we report the score |
+| Reading 14,454 pages is slow | Save the results. Start with the 20 PDFs in `samples/` |
 
-## 7. Cần quyết định
+## 7. Decisions to make
 
-1. **LLM và embedding:** dùng API hay chạy local? Lựa chọn này quyết định chi phí và phần cứng. Đề xuất: dùng API cho M1–M3, sau đó thử model local như một thí nghiệm.
-2. **Máy parse PDF:** có GPU không? Nếu không, đo tốc độ Docling trên 20 PDF mẫu trước khi parse cả bộ.
-3. **Ngân sách API và thời hạn:** chưa có, nên proposal này chưa gắn ngày cho các mốc.
+1. **LLM and embedding model:** use an API or run them on our own computer? This changes the cost and the hardware we need. Suggestion: use an API for M1 to M3, then try a local model as an experiment.
+2. **Computer for reading PDFs:** do we have a GPU? If not, test the speed of Docling on the 20 sample PDFs first.
+3. **API budget and deadline:** we do not know these yet, so the steps have no dates.
