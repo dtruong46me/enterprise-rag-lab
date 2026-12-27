@@ -180,6 +180,53 @@ The hardest part is finding the correct numbers and lists of names. (One team ca
 1. **`ranking.csv` in the challenge repo is old.** It gives 1st place 122.2 points, because one question was counted as missing for every team. If you run `rank.py` again, you get 123.7. This is the same as in `leaderboard.png` *(our count)*.
 2. **The correct answers may have mistakes.** The organizers say this too. For 3 questions, none of the top 20 files got any points. If your system fails on these questions, open the PDF and check.
 3. **The scoring script does not work for 0 and negative numbers.** The rule `abs(pred - actual) < 0.01 * actual` is never true when `actual` is 0 or less. This does not change the results for the current 100 questions. But fix it if you add your own questions, for example about a company that lost money.
-4. **Do not use the `has_*` columns in `subset.csv` in the system.** The question tool used them to choose companies. If you use them to find answers, you are cheating.
+4. **Do not use the `has_*` columns in `subset.csv` in the system.** The question tool used them to choose companies. See [section 8](#8-what-data-can-we-use).
 5. **All 8 compare questions ask for the "lowest" value in EUR, and the answer to 7 of them is Datalogic.** Good results here do not prove that the system is good at comparing companies.
 6. **100 questions is a small number.** If the accuracy is 80%, the real value could be about 8 points higher or lower. A difference of 2 or 3 questions between two versions does not prove that one is better.
+
+## 8. What data can we use?
+
+The organizers do not give a full list of rules for this. These are **our rules**, to keep the test fair.
+
+**Main rule:** when the system answers a question, it can only use things that a real user would have: the PDFs, the list of companies, and the question.
+
+### The system can use
+
+| Data | How |
+|---|---|
+| `round2/pdfs/` | Read, split, search and give to the LLM. All facts in the answers must come from here |
+| `text` and `kind` in `round2/questions.json` | The input. Use `kind` to choose the answer format |
+| `sha1` and `company_name` in `round2/subset.csv` | Find the correct PDF for each company |
+
+### Be careful
+
+| Data | Why |
+|---|---|
+| `cur` and `major_industry` in `subset.csv` | They were made automatically and may be wrong. Do not use them as proof. Read the currency from the PDF |
+| `main.py` | You can read it to learn the question types. Do not copy its lists of metrics into your prompts |
+| `round2/samples/`, `round1/` | Good for building the system and for example questions in prompts. They have no PDFs or questions in common with the main test *(our count)*. Round 1 questions have a different style |
+
+### The system must never use
+
+| Data | Why |
+|---|---|
+| `round2/answers.json` | It has the correct answers and pages. Only the scoring script can read it |
+| `round2/submissions/`, `ranking.csv` | Other teams' answers. Use them only to compare scores |
+| Answer files and ready-made databases from other teams, such as the winner's repo | The same problem. You would also not be testing your own system |
+| `has_*` and `mentions_*` columns in `subset.csv`, `subset.json` and `dataset.json` | They are linked to how the questions were made. For all 24 `boolean` questions, the matching column is `True`, but the correct answer is `True` for only 15 *(our count)*. They are unfair and also often wrong |
+
+### Rules for people
+
+The person who builds the system can also cause bias:
+
+1. Use the **dev** questions to find mistakes and change prompts. You can look at their answers.
+2. Do not read the answers to the **test** questions. Do not change the system because of one test question.
+3. Never put a question or answer from the main test in a prompt as an example. Use questions from `samples/` or `round1/`.
+4. Do not write rules for one company or one question, such as "if the question is about X, answer Y".
+5. This document already shows some answers: the compare questions (section 7) and the Liberty Broadband question (section 4). These questions must be in the dev group.
+
+### Simple ways to stop mistakes
+
+- Keep `answers.json` outside the folder that the system reads. Only the scoring code should know its path.
+- Make a clean company list with only `sha1` and `company_name`. Do not give the full `subset.csv` to the system.
+- Give the LLM only the question and the pages from the search. If an answer has no source page, do not trust it. The LLM may remember it from training, because these reports are public.

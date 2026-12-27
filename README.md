@@ -25,6 +25,8 @@ This project uses the data, questions, answers and scoring from the [Enterprise 
 
 To download the data and learn about each file, see [docs/challenge.md](docs/challenge.md#links-and-files).
 
+Before you write code, read [What data can we use?](docs/challenge.md#8-what-data-can-we-use) It explains which files the system must never read.
+
 ## Documents
 
 - [The challenge](docs/challenge.md): data, questions, input and output, scoring, and things to be careful about

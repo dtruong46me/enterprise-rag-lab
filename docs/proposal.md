@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|
 | Read the PDF | Docling. Keep tables as Markdown and save the real page number | Most numbers are in tables, and we need page numbers for sources |
 | Split into chunks | 300 tokens, with 50 shared tokens. A chunk never covers two pages | Each chunk belongs to one page |
-| Find the company | Match the company name with `subset.csv`, then search only in that report | Every question gives the company name, so we search 1 report and not 100 |
+| Find the company | Match the company name with a clean list (only `sha1` and `company_name`), then search only in that report | Every question gives the company name, so we search 1 report and not 100 |
 | Search | Vector search (by meaning). Later, also try BM25 (by exact words) | BM25 may help with special terms such as "Tier 1 capital ratio" |
 | Get full pages | Search with chunks, but give the LLM the full page | The LLM can see table titles, units and years |
 | Rerank | An LLM scores how useful each page is. Keep about 10 pages | Fewer pages that do not help |
@@ -51,7 +51,9 @@ This design is based on the [winning solution by Ilya Rice](https://github.com/I
 
 ## 4. Testing
 
-**Split the questions.** We will use 50 questions for development (dev) and 50 for the final test. Both groups will have a similar mix of question types and `N/A` answers. We will only study mistakes and change prompts with the dev questions. We will run the test questions only at the end of each step in section 5. The 8 compare questions use many of the same companies, so they will all go in one group.
+**Split the questions.** We will use 50 questions for development (dev) and 50 for the final test. Both groups will have a similar mix of question types and `N/A` answers. We will only study mistakes and change prompts with the dev questions. We will run the test questions only at the end of each step in section 5. The 8 compare questions and the Liberty Broadband buyback question will go in the dev group, because our documents already show their answers.
+
+**Fair testing.** The system can only use the PDFs, the questions, and the list of company names. It must never read `answers.json`, other teams' files, or the `has_*` columns. See the full list in [What data can we use?](challenge.md#8-what-data-can-we-use)
 
 **What we will measure in each run:**
 
@@ -80,7 +82,7 @@ With only 50 dev questions, a difference of 1 or 2 may be luck. So we will check
 
 | Step | Work | Finished when |
 |---|---|---|
-| M0. Scoring | Download the data, prepare the scoring script, add results for each group | We get the same scores: 100.9 (without RAG) and 123.7 (1st place) |
+| M0. Scoring | Download the data, make the clean company list, split dev and test, prepare the scoring script, add results for each group | We get the same scores: 100.9 (without RAG) and 123.7 (1st place) |
 | M1. Simple version | `pdftotext`, vector search, one LLM | We have a valid file with 100 answers, and we know Recall@k |
 | M2. Better search | Docling, full pages, BM25, reranking | Recall@10 on dev questions is 85% or more |
 | M3. Better answers | A prompt for each type, unit checks, compare questions | We reach the goals in section 2 |
